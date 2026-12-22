@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#123b63">
+<title>Calculateur de carreaux</title>
+<style>
+:root{--blue:#123b63;--blue2:#1e5b8e;--bg:#f3f6fa;--ink:#172536;--muted:#617184;--line:#dce4ec;--white:#fff;--green:#147a52}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);padding:18px 14px 32px}
+main{max-width:560px;margin:auto}.head{background:linear-gradient(135deg,var(--blue),var(--blue2));color:white;border-radius:20px;padding:22px 20px;margin-bottom:16px}
+h1{font-size:23px;margin:0 0 6px}.head p{margin:0;color:#dceaf6;font-size:14px;line-height:1.45}
+.panel{background:var(--white);border:1px solid var(--line);border-radius:17px;padding:17px;margin-bottom:13px;box-shadow:0 3px 12px #193b5b0a}
+label{display:block;font-weight:650;font-size:14px;margin:0 0 8px}
+select,input{width:100%;border:1px solid #cbd6e1;border-radius:11px;background:white;padding:13px 12px;font-size:17px;color:var(--ink);outline:none}
+select:focus,input:focus{border-color:var(--blue2);box-shadow:0 0 0 3px #1e5b8e18}
+.field{margin-bottom:15px}.hint{font-size:12px;color:var(--muted);margin-top:6px}
+button{width:100%;border:0;border-radius:12px;background:var(--blue);color:white;font-weight:700;font-size:16px;padding:14px;cursor:pointer}
+button:active{transform:scale(.99)}
+.result{display:none}.result.show{display:block}
+.result h2{font-size:17px;margin:0 0 13px}.big{background:#edf5fb;border-radius:13px;padding:15px;margin-bottom:12px}
+.big small{display:block;color:var(--muted);font-size:12px;margin-bottom:5px}.big strong{font-size:25px;color:var(--blue);line-height:1.25}
+.steps{display:grid;gap:9px}.step{border-bottom:1px solid var(--line);padding:8px 0;font-size:14px;line-height:1.5}.step:last-child{border:0}.step b{display:block;font-size:12px;color:var(--muted);font-weight:650;text-transform:uppercase;letter-spacing:.03em;margin-bottom:2px}
+.note{font-size:12px;color:var(--muted);line-height:1.5;margin:12px 2px 0}.pill{display:inline-block;background:#e9f5ef;color:var(--green);font-weight:700;border-radius:20px;padding:5px 9px;font-size:12px;margin-top:8px}
+.footer{text-align:center;color:var(--muted);font-size:11px;padding:7px}
+</style>
+</head>
+<body>
+<main>
+  <header class="head">
+    <h1>Calculateur de carreaux</h1>
+    <p>Entre la surface du client : retrouve les paquets, le reste et le nombre de pièces selon la méthode de la quincaillerie.</p>
+  </header>
+
+  <section class="panel">
+    <div class="field">
+      <label for="type">Choisir le format</label>
+      <select id="type">
+        <option value="2030">Carreaux 20 × 30</option>
+        <option value="2540">Carreaux 25 × 40</option>
+        <option value="3030">Carreaux 30 × 30 antidérapants</option>
+        <option value="6060">Carreaux 60 × 60</option>
+        <option value="12060">Carreaux 120 × 60</option>
+        <option value="plinthe">Plinthes</option>
+      </select>
+    </div>
+    <div class="field">
+      <label id="amountLabel" for="amount">Surface du client (m²)</label>
+      <input id="amount" type="number" inputmode="decimal" min="0" step="any" placeholder="Ex. 20">
+      <div class="hint" id="unitHint">Entre le nombre de mètres carrés demandé.</div>
+    </div>
+    <button id="calculate">Calculer</button>
+  </section>
+
+  <section class="panel result" id="result" aria-live="polite">
+    <h2 id="resultTitle">Résultat</h2>
+    <div class="big">
+      <small>Résultat selon la méthode de la quincaillerie</small>
+      <strong id="summary"></strong>
+      <div class="pill" id="pieceRounded"></div>
+    </div>
+    <div class="steps">
+      <div class="step"><b>1. Division</b><span id="division"></span></div>
+      <div class="step"><b>2. Paquets entiers et reste</b><span id="whole"></span></div>
+      <div class="step"><b>3. Calcul des pièces restantes</b><span id="piecesCalc"></span></div>
+      <div class="step"><b>4. Total de pièces dans les paquets entiers</b><span id="fullPieces"></span></div>
+    </div>
+    <p class="note" id="warning"></p>
+  </section>
+  <p class="footer">Mémo de calcul • Les résultats suivent les rendements enregistrés ci-dessous.</p>
+</main>
+<script>
+const data = {
+  "2030": {name:"Carreaux 20 × 30", yield:1.5, pieces:25, unit:"m²"},
+  "2540": {name:"Carreaux 25 × 40", yield:1.5, pieces:15, unit:"m²"},
+  "3030": {name:"Carreaux 30 × 30 antidérapants", yield:1.53, pieces:17, unit:"m²"},
+  "6060": {name:"Carreaux 60 × 60", yield:1.44, pieces:4, unit:"m²"},
+  "12060": {name:"Carreaux 120 × 60", yield:1.34, pieces:2, unit:"m²"},
+  "plinthe": {name:"Plinthes", yield:12.8, pieces:32, unit:"m linéaires"}
+};
+const $ = id => document.getElementById(id);
+const fmt = n => n.toLocaleString("fr-FR",{maximumFractionDigits:2});
+function updateUnit(){
+ const d=data[$("type").value], pl=$("type").value==="plinthe";
+ $("amountLabel").textContent=pl?"Longueur du client (mètres linéaires)":"Surface du client (m²)";
+ $("unitHint").textContent=pl?"Entre la longueur de plinthes demandée.":"Entre le nombre de mètres carrés demandé.";
+ $("amount").placeholder=pl?"Ex. 17":"Ex. 20";
+ $("result").classList.remove("show");
+}
+$("type").addEventListener("change",updateUnit);
+$("calculate").addEventListener("click",()=>{
+ const key=$("type").value,d=data[key],amount=Number($("amount").value);
+ if(!Number.isFinite(amount)||amount<=0){$("amount").focus();$("amount").setCustomValidity("Entre une valeur supérieure à zéro.");$("amount").reportValidity();$("amount").setCustomValidity("");return;}
+ const quotient=amount/d.yield;
+ const whole=Math.floor(quotient+1e-10);
+ // Reproduit la méthode enseignée : arrondir le reste à 2 décimales avant de le multiplier.
+ const remainder=Number((quotient-whole).toFixed(2));
+ const pieceEstimate=remainder*d.pieces;
+ const loosePieces=Math.ceil(pieceEstimate-1e-10);
+ const fullPieces=whole*d.pieces;
+ const pl=key==="plinthe";
+ $("resultTitle").textContent=d.name;
+ $("summary").textContent=whole+" paquet(s) + "+fmt(pieceEstimate)+" pièce(s)";
+ $("pieceRounded").textContent="Environ "+loosePieces+" pièce(s) entière(s) à prévoir en plus";
+ $("division").textContent=fmt(amount)+" ÷ "+fmt(d.yield)+" = "+fmt(quotient)+" paquets";
+ $("whole").textContent=whole+" paquet(s) entier(s) ; reste : "+fmt(remainder);
+ $("piecesCalc").textContent=fmt(remainder)+" × "+d.pieces+" = "+fmt(pieceEstimate)+" pièces";
+ $("fullPieces").textContent=whole+" × "+d.pieces+" = "+fullPieces+" pièces dans les paquets entiers";
+ $("warning").textContent="À retenir : le résultat décimal est une estimation de la méthode. Une pièce ne se vend pas en fraction : si le magasin vend les carreaux à l’unité, arrondis les pièces restantes au nombre entier supérieur. Vérifie toujours le rendement et le nombre de pièces inscrits sur le carton.";
+ $("result").classList.add("show");
+});
+updateUnit();
+</script>
+</body>
+</html>
